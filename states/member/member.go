@@ -539,7 +539,7 @@ func (m *State) onListUpdate(ev *gateway.GuildMemberListUpdateEvent) {
 		switch op.Op {
 		case "SYNC":
 			start, end := op.Range[0], op.Range[1]
-			growItems(&ml.items, end+1)
+			growItems(&ml.items, max(end+1, start+len(op.Items)))
 
 			for i := 0; i < len(op.Items); i++ {
 				ml.items[start+i] = op.Items[i]
@@ -551,6 +551,16 @@ func (m *State) onListUpdate(ev *gateway.GuildMemberListUpdateEvent) {
 			start, end := op.Range[0], op.Range[1]
 			// Copy the old items into the Items field for future uses in other
 			// handlers.
+			// The range may reach past what is kept.
+			if n := len(ml.items); start > n {
+				start = n
+			}
+			if n := len(ml.items); end > n {
+				end = n
+			}
+			if end < start {
+				end = start
+			}
 			op.Items = append([]gateway.GuildMemberListOpItem{}, ml.items[start:end]...)
 			ev.Ops[i] = op
 
@@ -591,7 +601,7 @@ func (m *State) onListUpdate(ev *gateway.GuildMemberListUpdateEvent) {
 
 		case "DELETE":
 			// Copy the old item into the Items field for future uses.
-			op.Item = ml.items[i]
+			op.Item = ml.items[oi]
 			ev.Ops[i] = op
 			// Actually delete the item.
 			ml.items = append(ml.items[:oi], ml.items[oi+1:]...)
