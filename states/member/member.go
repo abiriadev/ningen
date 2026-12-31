@@ -441,8 +441,10 @@ func (m *State) RequestMemberList(
 		start = 1
 	}
 
-	// Always keep the first chunk alive.
-	chunks := make([][2]int, 1, chunk-start+1)
+	// Always keep the first chunk alive. A list known to be shorter than a
+	// chunk caps chunk at 0, below start: there is then nothing more to ask
+	// for than the first chunk.
+	chunks := make([][2]int, 1, max(chunk-start+1, 1))
 	chunks[0] = [2]int{0, 99}
 
 	// Start from the last one fetched.
