@@ -486,6 +486,16 @@ func (m *State) RequestMemberList(
 		})
 
 		if err != nil {
+			// Nothing was asked for: forget it, so that the next request
+			// for this channel is sent rather than taken as answered.
+			m.minFetchMu.Lock()
+			delete(m.minFetched, channelID)
+			m.minFetchMu.Unlock()
+
+			guild.subMutex.Lock()
+			delete(guild.subChannels, channelID)
+			guild.subMutex.Unlock()
+
 			m.OnError(errors.Wrap(err, "Failed to subscribe to member list"))
 		}
 	}()
