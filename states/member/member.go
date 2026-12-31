@@ -411,9 +411,10 @@ func (m *State) RequestMemberList(
 	// Chunk to start.
 	start, ok := m.minFetched[channelID]
 	// Check if we've already had this chunk.
-	if ok && chunk == start {
+	if ok && chunk == start && m.subscribedTo(guildID, channelID) {
 		// We should always keep the current chunk and next chunk alive. As
-		// such, we need an equal check.
+		// such, we need an equal check. A channel left for another is no
+		// longer asked for, and is asked for again.
 		return nil
 	}
 
@@ -466,13 +467,12 @@ func (m *State) RequestMemberList(
 			return
 		}
 
-		for id := range guild.subChannels {
-			// Reset the chunks.
-			guild.subChannels[id] = firstChunk
-		}
-
-		// Set this channel's chunk to be different.
-		guild.subChannels[channelID] = chunks
+		// Only this channel is asked for. Discord closes the connection
+		// with 4002 once a request names more than a few channels, and its
+		// own client names the shown one alone. The map sent is not the one
+		// kept, which another request may change meanwhile.
+		guild.subChannels = map[discord.ChannelID][][2]int{channelID: chunks}
+		sent := map[discord.ChannelID][][2]int{channelID: chunks}
 
 		guild.subscribed = true
 		guild.subMutex.Unlock() // Do not block IO.
@@ -480,7 +480,7 @@ func (m *State) RequestMemberList(
 		// Subscribe.
 		err := m.state.SendGateway(context.Background(), &gateway.GuildSubscribeCommand{
 			GuildID:    guildID,
-			Channels:   guild.subChannels,
+			Channels:   sent,
 			Typing:     true,
 			Activities: true,
 		})
@@ -501,6 +501,18 @@ func (m *State) RequestMemberList(
 	}()
 
 	return chunks
+}
+
+// subscribedTo is whether the guild's last request named the channel.
+func (m *State) subscribedTo(guildID discord.GuildID, channelID discord.ChannelID) bool {
+	guild := m.guildState(guildID, false)
+	if guild == nil {
+		return false
+	}
+	guild.subMutex.Lock()
+	defer guild.subMutex.Unlock()
+	_, ok := guild.subChannels[channelID]
+	return ok
 }
 
 // GetMemberList looks up for the member list. It returns an error if no list
