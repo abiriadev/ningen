@@ -195,6 +195,19 @@ func (m *State) Subscribe(guildID discord.GuildID) {
 	}()
 }
 
+// listRequest asks for parts of member lists. It names all that Subscribe
+// subscribes to: a command says no to what it does not name, and without
+// Threads Discord tells nothing of the threads the account is not in.
+func listRequest(guildID discord.GuildID, channels map[discord.ChannelID][][2]int) *gateway.GuildSubscribeCommand {
+	return &gateway.GuildSubscribeCommand{
+		GuildID:    guildID,
+		Channels:   channels,
+		Typing:     true,
+		Threads:    true,
+		Activities: true,
+	}
+}
+
 // SearchMember queries Discord for a list of members with the given query
 // string.
 func (m *State) SearchMember(guildID discord.GuildID, query string) {
@@ -478,12 +491,7 @@ func (m *State) RequestMemberList(
 		guild.subMutex.Unlock() // Do not block IO.
 
 		// Subscribe.
-		err := m.state.SendGateway(context.Background(), &gateway.GuildSubscribeCommand{
-			GuildID:    guildID,
-			Channels:   sent,
-			Typing:     true,
-			Activities: true,
-		})
+		err := m.state.SendGateway(context.Background(), listRequest(guildID, sent))
 
 		if err != nil {
 			// Nothing was asked for: forget it, so that the next request

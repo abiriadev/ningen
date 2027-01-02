@@ -96,6 +96,16 @@ func ExampleState_RequestMemberList() {
 	})
 }
 
+func TestListRequestKeepsSubscription(t *testing.T) {
+	c := listRequest(1, map[discord.ChannelID][][2]int{2: {{0, 99}}})
+	if !c.Typing || !c.Threads || !c.Activities {
+		t.Errorf("the request turns something off: %+v", c)
+	}
+	if c.GuildID != 1 || len(c.Channels) != 1 {
+		t.Errorf("the request is %+v", c)
+	}
+}
+
 func TestComputeListID(t *testing.T) {
 	perms := []discord.Overwrite{
 		{Type: discord.OverwriteRole, ID: 361910177961738242, Deny: 1024, Allow: 0},
